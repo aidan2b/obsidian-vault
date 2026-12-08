@@ -5,10 +5,15 @@ vault in Obsidian — no content, no notes of any kind, just the skeleton, the
 rules that keep it coherent at scale, and the stdlib-only Python tooling that
 maintains it.
 
-The design goal: tens of thousands of small, interlinked notes about people,
-organizations, places, and sources that stay navigable for a human *and*
-safe for an AI assistant to edit (additive-only, citation-checked,
-reversible).
+The core loop this skeleton supports is simple: **drop source material in
+(`_Raw/`), turn it into cited `References/` pages, and weave entity notes
+together with `[[wikilinks]]`** — ingestion and linking for your Markdown
+documents. The design goal is that tens of thousands of small, interlinked
+notes stay navigable for a human *and* safe for an AI assistant to edit
+(additive-only, citation-checked, reversible).
+
+Everything else in the repo — the geo/map layer, the atlas viewer — is an
+optional add-on built on top of that core.
 
 ## Quick start
 
