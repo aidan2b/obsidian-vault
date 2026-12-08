@@ -61,7 +61,7 @@ MANIFEST = HERE / ".manifest.json"
 LOG = HERE / "log.md"
 CATS = ("Concepts", "References", "Skills", "Synthesis", "Projects", "Journal")
 CAT_MAP = {c.lower(): c for c in CATS}
-PROTECTED_DIRS = {"Journal", "Projects", "Categories", "Templates", ".wiki", ".obsidian", ".git", ".opencode"}
+PROTECTED_DIRS = {"Journal", "Projects", "Categories", "Templates", ".wiki", ".obsidian", ".git"}
 CACHE = Path(os.environ.get("INGEST_CACHE_DIR", "/tmp/vault-ingest"))
 WIKI2MD = os.environ.get("WIKI2MD_DIR", "")
 
