@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cartographic Location Atlas</title>
+<style>
+__STYLES__
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="cv" aria-label="Interactive Location Atlas map"></canvas>
+
+  <header id="hud-tl" class="hud" aria-label="Map toolbar">
+    <div class="brand">
+      <span class="dot" aria-hidden="true"></span>
+      <strong>Location Atlas</strong>
+      <span id="brand-sub">Location Atlas</span>
+    </div>
+
+    <div class="seg" role="group" aria-label="Map projection">
+      <button id="btn-globe" type="button" class="on" aria-pressed="true" title="3D Orthographic Globe (G)">3D Globe</button>
+      <button id="btn-flat" type="button" aria-pressed="false" title="2D Flat Map (G)">2D Map</button>
+    </div>
+
+    <div class="hud-group" role="group" aria-label="Map layers">
+      <button id="btn-heat" type="button" class="pill-btn" aria-pressed="false" title="Toggle density heat glow">Heat</button>
+      <button id="btn-labels" type="button" class="pill-btn on" aria-pressed="true" title="Toggle smart hub labels">Labels</button>
+      <button id="btn-rings" type="button" class="pill-btn on" aria-pressed="true" title="Toggle country count rings on globe">Rings</button>
+      <button id="btn-grid" type="button" class="pill-btn on" aria-pressed="true" title="Toggle lat/lon graticule">Grid</button>
+      <button id="btn-borders" type="button" class="pill-btn on" aria-pressed="true" title="Toggle internal Admin-1 state/province borders">Borders</button>
+    </div>
+
+    <div class="hud-group" role="group" aria-label="Investigation tools">
+      <button id="btn-radius" type="button" class="pill-btn" aria-pressed="false" title="Spatial radius query (D · or Shift+Drag)">Radius</button>
+      <button id="btn-timeline" type="button" class="pill-btn" aria-pressed="false" title="Historical timeline scrubber (L)">Timeline</button>
+      <button id="btn-cmd" type="button" class="pill-btn" aria-haspopup="dialog" title="Quick jump command palette (Ctrl+K)">⌘K</button>
+      <button id="btn-export" type="button" class="pill-btn" title="Export current map view as PNG (P)">PNG</button>
+    </div>
+
+    <div class="hud-group" role="group" aria-label="Appearance and help">
+      <button id="btn-theme" type="button" class="pill-btn" aria-label="Toggle Dark / Light theme" title="Toggle Dark / Light theme (T)">Light</button>
+      <button id="btn-help" type="button" class="pill-btn" aria-label="Keyboard shortcuts" aria-haspopup="dialog" title="Keyboard shortcuts (?)">?</button>
+      <button id="btn-sidebar" type="button" class="pill-btn on" aria-label="Toggle sidebar" aria-expanded="true" title="Toggle sidebar (B)">Panel</button>
+    </div>
+  </header>
+
+  <div id="ent-banner" class="hud" role="status" aria-live="polite"></div>
+  <div id="radius-banner" class="hud" role="status" aria-live="polite"></div>
+
+  <section id="timeline-bar" class="hud timeline-bar" aria-label="Historical timeline filter" hidden>
+    <div class="tl-head">
+      <span class="tl-title">Timeline</span>
+      <span id="tl-label" class="tl-label">All years</span>
+      <div id="tl-presets" class="tl-presets" role="group" aria-label="Era presets"></div>
+      <label class="tl-undated-wrap" title="Keep notes without extracted years visible">
+        <input id="tl-undated" type="checkbox" checked>
+        <span>Include undated</span>
+      </label>
+      <button id="tl-reset" type="button" class="eb-btn" title="Reset year filter">Reset</button>
+      <button id="tl-close" type="button" class="ins-close" aria-label="Close timeline" title="Close timeline (L)">×</button>
+    </div>
+    <div class="tl-track">
+      <canvas id="tl-hist" class="tl-hist" aria-label="Historical year distribution"></canvas>
+      <div class="tl-sliders">
+        <input id="tl-min" type="range" min="1500" max="2026" value="1500" step="1" aria-label="Start year">
+        <input id="tl-max" type="range" min="1500" max="2026" value="2026" step="1" aria-label="End year">
+      </div>
+    </div>
+  </section>
+
+  <div id="hud-bl" class="hud">
+    <div id="legend" class="legend" role="group" aria-label="Location kinds"></div>
+    <div class="hud-bl-meta">
+      <div id="scale-bar" class="scale-bar" aria-label="Map scale">
+        <span id="scale-line" class="scale-line"></span>
+        <span id="scale-label" class="scale-label">—</span>
+      </div>
+      <div class="coords-bar">
+        <span>CURSOR <b id="cur-ll">—</b></span>
+        <span>VIEW <b id="cur-zoom">Globe</b></span>
+        <span>SHOWN <b id="cur-pins">0</b> pins</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud-br" class="hud">
+    <div class="zctrl" role="group" aria-label="Zoom controls">
+      <button id="btn-zin" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button>
+      <button id="btn-zout" type="button" aria-label="Zoom out" title="Zoom out (-)">−</button>
+      <button id="btn-reset" type="button" aria-label="Reset globe view" title="Reset globe view (R)">⟳</button>
+    </div>
+    <div class="kbd-hint"><kbd>Ctrl+K</kbd> Jump · <kbd>D</kbd> Radius · <kbd>L</kbd> Timeline · <kbd>E</kbd> Entities · <kbd>G</kbd> 2D/3D · <kbd>?</kbd> Help</div>
+  </div>
+
+  <div id="tip" role="tooltip" aria-hidden="true"></div>
+</main>
+
+<div id="side-resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
+
+<aside id="side" aria-label="Atlas explorer">
+  <div id="tabs" role="tablist" aria-label="Explorer sections">
+    <button id="tab-places" type="button" role="tab" aria-selected="true" class="on">Places <span class="tcnt" id="cnt-places"></span></button>
+    <button id="tab-entities" type="button" role="tab" aria-selected="false">Entities <span class="tcnt" id="cnt-entities"></span></button>
+    <button id="tab-saved" type="button" role="tab" aria-selected="false">Saved <span class="tcnt" id="cnt-saved"></span></button>
+  </div>
+
+  <nav id="crumbs" aria-label="Location breadcrumb"></nav>
+
+  <div id="controls">
+    <div class="search-wrap">
+      <input id="search" type="search" autocomplete="off" spellcheck="false" aria-label="Search places, people, orgs, or tags" placeholder="Search places, people, orgs, #tags… ( / )">
+      <button id="clear-search" type="button" aria-label="Clear search" title="Clear search">×</button>
+    </div>
+
+    <div class="filter-row" id="place-filters">
+      <div class="coord-pills" role="group" aria-label="Coordinate filter">
+        <button type="button" data-cf="all" class="on" aria-pressed="true">All</button>
+        <button type="button" data-cf="plotted" aria-pressed="false">Plotted</button>
+        <button type="button" data-cf="unplaced" aria-pressed="false">Unplaced</button>
+      </div>
+      <select id="sel-kind" class="fselect" aria-label="Filter by location kind" title="Filter by location kind"></select>
+      <select id="sel-tag" class="fselect" aria-label="Filter by research tag" title="Filter by research tag"></select>
+      <select id="sel-sort" class="fselect fselect-sm" aria-label="Sort places" title="Sort order">
+        <option value="links">Links ↓</option>
+        <option value="count">Count ↓</option>
+        <option value="alpha">A–Z</option>
+      </select>
+    </div>
+
+    <div class="filter-row" id="ent-filters" style="display:none">
+      <select id="sel-etag" class="fselect" aria-label="Filter entities by tag" title="Filter entities by tag"></select>
+      <select id="sel-esort" class="fselect fselect-md" aria-label="Sort entities" title="Sort entities">
+        <option value="links">Vault links ↓</option>
+        <option value="locs">Locations ↓</option>
+        <option value="alpha">A–Z</option>
+      </select>
+    </div>
+
+    <div class="filter-row" id="saved-filters" style="display:none">
+      <input id="save-view-name" class="finput" type="text" autocomplete="off" placeholder="Name current view…" aria-label="Saved view name">
+      <button id="btn-save-view" type="button" class="btn primary">+ Save view</button>
+    </div>
+
+    <div class="active-chips" id="active-chips"></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+  <div id="list" role="region" aria-label="Explorer results"></div>
+  <section id="inspector" aria-label="Place inspector"></section>
+  <footer id="stats"></footer>
+</aside>
+
+<div id="help-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" hidden>
+  <div class="modal-backdrop" data-close-help="1"></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="help-modal-title">Keyboard Shortcuts &amp; Navigation</h3>
+      <button id="btn-close-help" type="button" class="ins-close" aria-label="Close shortcuts">×</button>
+    </div>
+    <div class="modal-body">
+      <dl class="shortcut-list">
+        <div><dt><kbd>Ctrl+K</kbd></dt><dd>Open quick-jump command palette (countries, places, entities, tags, views)</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>Focus instant sidebar search (places, entities, #tags)</dd></div>
+        <div><dt><kbd>D</kbd> / <kbd>Shift+Drag</kbd></dt><dd>Toggle spatial radius query or draw a geodesic circle on the map</dd></div>
+        <div><dt><kbd>L</kbd></dt><dd>Toggle historical timeline scrubber</dd></div>
+        <div><dt><kbd>P</kbd></dt><dd>Export current map view as offline PNG</dd></div>
+        <div><dt><kbd>E</kbd></dt><dd>Switch between Places and Entities tabs</dd></div>
+        <div><dt><kbd>G</kbd></dt><dd>Toggle 3D Orthographic Globe / 2D Flat Map</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Reset camera to full Globe view</dd></div>
+        <div><dt><kbd>+</kbd> / <kbd>-</kbd></dt><dd>Zoom in / zoom out</dd></div>
+        <div><dt><kbd>B</kbd></dt><dd>Collapse or expand the sidebar</dd></div>
+        <div><dt><kbd>T</kbd></dt><dd>Toggle Dark / Cartographic Light theme</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>Open or close this shortcuts dialog</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Close modal/spiderfy, clear radius or selection, or step up one level</dd></div>
+      </dl>
+      <p class="modal-note">100% offline &amp; private — all boundaries, vault links, exports, and saved views stay strictly on this machine.</p>
+    </div>
+  </div>
+</div>
+
+<div id="cmd-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="cmd-modal-title" hidden>
+  <div class="modal-backdrop" data-close-cmd="1"></div>
+  <div class="modal-card cmd-card">
+    <div class="cmd-head">
+      <span id="cmd-modal-title" class="sr-only">Quick jump command palette</span>
+      <input id="cmd-input" type="search" autocomplete="off" spellcheck="false" aria-label="Jump to country, region, place, entity, tag, or saved view" placeholder="Jump to country, state, place, entity, #tag, or saved view…">
+      <button id="btn-close-cmd" type="button" class="ins-close" aria-label="Close command palette">×</button>
+    </div>
+    <div id="cmd-results" class="cmd-results" role="listbox" aria-label="Command palette results"></div>
+    <div class="cmd-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+      <span><kbd>Enter</kbd> Open</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const WORLD = __WORLD__;
+const ADMIN1 = __ADMIN1__;
+const NOTES = __NOTES__;
+const ENT_RAW = __ENTITIES__;
+const GENERATED = "__GENERATED__";
+const VAULT_NAME = "__VAULT__";
+window.__ATLAS_DATA__ = { WORLD, ADMIN1, NOTES, ENT_RAW, GENERATED, VAULT_NAME };
+__SCRIPTS__
+</script>
+</body>
+</html>
